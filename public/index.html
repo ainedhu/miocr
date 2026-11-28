@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Mistral OCR — obraz na tekst</title>
+  <title>Mistral OCR — paragon na tabelę</title>
   <style>
     * { box-sizing: border-box; }
     body {
       font-family: system-ui, sans-serif;
-      max-width: 720px;
+      max-width: 860px;
       margin: 2rem auto;
       padding: 0 1rem;
       color: #222;
@@ -34,32 +34,46 @@
       color: #fff;
     }
     button:disabled { background: #ccc; cursor: wait; }
+    #csv { background: #444; margin-left: 0.5rem; display: none; }
     #status { margin: 1rem 0; color: #666; }
-    #result {
-      white-space: pre-wrap;
-      background: #f4f4f4;
-      border-radius: 8px;
-      padding: 1rem;
-      display: none;
-      font-size: 0.95rem;
-    }
-    .error { color: #b00020; }
+    .meta { display: none; margin: 1rem 0; }
+    .meta strong { display: inline-block; min-width: 8rem; }
+    .warn { color: #b00020; font-weight: 600; }
+    .ok { color: #1b7a2f; }
+    table { border-collapse: collapse; width: 100%; margin: 1rem 0; display: none; }
+    th, td { border: 1px solid #ddd; padding: 0.45rem 0.7rem; text-align: right; }
+    th { background: #f4f4f4; }
+    td:first-child, th:first-child { text-align: left; }
+    td:not(:first-child) { font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
-  <h1>Mistral OCR — przesyłanie obrazu</h1>
-  <p>Wyślij obraz (PNG, JPEG), a model <code>mistral-ocr-latest</code> zwróci rozpoznany tekst.</p>
+  <h1>Mistral OCR — paragon na tabelę</h1>
+  <p>Wyślij zdjęcie paragonu, a model <code>mistral-ocr-latest</code> zwróci tabelę pozycji.</p>
 
   <form id="form">
     <div class="dropzone" id="dropzone">
-      Kliknij tutaj lub przeciągnij i upuść obraz
+      Kliknij tutaj lub przeciągnij i upuść zdjęcie paragonu
       <input type="file" id="file" accept="image/*" hidden />
     </div>
-    <img id="preview" alt="Podgląd obrazu" />
-    <button type="submit" id="submit" disabled>Rozpoznaj tekst</button>
+    <img id="preview" alt="Podgląd paragonu" />
+    <button type="submit" id="submit" disabled>Rozpoznaj paragon</button>
+    <button type="button" id="csv" disabled>Pobierz CSV</button>
     <div id="status"></div>
-    <pre id="result"></pre>
   </form>
+
+  <div class="meta" id="meta"></div>
+  <table id="tbl">
+    <thead>
+      <tr>
+        <th>produkt</th>
+        <th>ilość</th>
+        <th>cena za sztukę</th>
+        <th>cena × ilość</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
 
   <script>
     const dropzone = document.getElementById("dropzone");
@@ -67,14 +81,18 @@
     const preview = document.getElementById("preview");
     const form = document.getElementById("form");
     const submitBtn = document.getElementById("submit");
+    const csvBtn = document.getElementById("csv");
     const statusEl = document.getElementById("status");
-    const resultEl = document.getElementById("result");
+    const metaEl = document.getElementById("meta");
+    const tbody = document.getElementById("tbody");
+    const tbl = document.getElementById("tbl");
     let selectedFile = null;
+    let lastReceipt = null;
 
     function setFile(file) {
       if (!file || !file.type.startsWith("image/")) {
-        statusEl.textContent = "Wybierz plik obrazu (PNG, JPEG itd.).";
-        statusEl.className = "error";
+        statusEl.textContent = "Wybierz zdjęcie paragonu (PNG, JPEG itd.).";
+        statusEl.className = "warn";
         return;
       }
       selectedFile = file;
@@ -83,8 +101,9 @@
       submitBtn.disabled = false;
       statusEl.textContent = file.name + " (" + (file.size / 1024).toFixed(0) + " kB)";
       statusEl.className = "";
-      resultEl.style.display = "none";
-      resultEl.textContent = "";
+      metaEl.style.display = "none";
+      tbl.style.display = "none";
+      csvBtn.style.display = "none";
     }
 
     dropzone.addEventListener("click", () => fileInput.click());
@@ -100,24 +119,69 @@
       setFile(e.dataTransfer.files[0]);
     });
 
+    const fmt = (n) => Number(n).toFixed(2).replace(".", ",");
+
+    function csvEscape(v) {
+      v = String(v);
+      return /[",;\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+    }
+
+    csvBtn.addEventListener("click", () => {
+      if (!lastReceipt) return;
+      const rows = [
+        ["produkt", "ilość", "cena za sztukę", "cena × ilość"],
+        ...lastReceipt.pozycje.map((p) => [p.produkt, p.ilosc, p.cena_za_sztuke, p.cena_razy_ilosc]),
+        [],
+        ["Sklep", lastReceipt.sklep],
+        ["Data", lastReceipt.data],
+        ["Suma pozycji", lastReceipt.sumaPozycji.toFixed(2)],
+      ];
+      const csv = "\uFEFF" + rows.map((r) => r.map(csvEscape).join(";")).join("\n");
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "paragon-" + (lastReceipt.data || "bez-daty") + ".csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!selectedFile) return;
       submitBtn.disabled = true;
+      csvBtn.style.display = "none";
       statusEl.textContent = "Przetwarzanie...";
       statusEl.className = "";
       const body = new FormData();
       body.append("image", selectedFile);
       try {
-        const res = await fetch("/api/ocr", { method: "POST", body });
+        const res = await fetch("/api/paragon", { method: "POST", body });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Błąd serwera");
-        statusEl.textContent = "Gotowe (model: " + data.model + ").";
-        resultEl.textContent = data.text;
-        resultEl.style.display = "block";
+        lastReceipt = data;
+        metaEl.innerHTML =
+          "<div><strong>Sklep:</strong> " + (data.sklep || "—") + "</div>" +
+          "<div><strong>Data:</strong> " + (data.data || "—") + "</div>" +
+          "<div><strong>Suma pozycji:</strong> " + fmt(data.sumaPozycji) + " PLN</div>" +
+          "<div><strong>Suma paragonu:</strong> " +
+            (data.sumaParagonu == null ? "—" : fmt(data.sumaParagonu) + " PLN") + "</div>" +
+          "<div class=\"" + (data.zgodna ? "ok" : "warn") + "\">" +
+            (data.zgodna ? "✓ Suma pozycji zgodna z paragonem" : "⚠️ Rozbieżność sum — sprawdź pozycje") + "</div>";
+        metaEl.style.display = "block";
+        tbody.innerHTML = data.pozycje
+          .map((p) =>
+            "<tr><td>" + p.produkt + "</td><td>" + p.ilosc + "</td><td>" +
+            fmt(p.cena_za_sztuke) + "</td><td>" + fmt(p.cena_razy_ilosc) + "</td></tr>"
+          )
+          .join("");
+        tbl.style.display = "table";
+        csvBtn.style.display = "inline-block";
+        csvBtn.disabled = false;
+        statusEl.textContent = "Gotowe.";
+        statusEl.className = "";
       } catch (err) {
         statusEl.textContent = err.message;
-        statusEl.className = "error";
+        statusEl.className = "warn";
       } finally {
         submitBtn.disabled = false;
       }

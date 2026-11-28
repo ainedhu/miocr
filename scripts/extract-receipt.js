@@ -1,35 +1,18 @@
 import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
-import { z } from "zod";
 import { Mistral } from "@mistralai/mistralai";
 import { responseFormatFromZodObject } from "@mistralai/mistralai/extra/structChat.js";
+import { MODEL, ParagonSchema, PROMPT } from "../receiptSchema.js";
 
-const MODEL = "mistral-ocr-latest";
-
-const PozycjaSchema = z.object({
-  produkt: z.string().describe("Nazwa produktu z paragonu"),
-  ilosc: z.number().describe("Ilość (liczba, może być ułamkiem, np. 1.5 kg)"),
-  cena_za_sztuke: z.number().describe("Cena jednostkowa w PLN"),
-  cena_razy_ilosc: z.number().describe("Ilość × cena jednostkowa, w PLN"),
-});
-
-const ParagonSchema = z.object({
-  data: z.string().describe("Data zakupu w formacie YYYY-MM-DD"),
-  sklep: z.string().describe("Nazwa sklepu"),
-  pozycje: z.array(PozycjaSchema).describe("Lista pozycji na paragonie"),
-});
-
-const MIME = {
+const imagePath = process.argv[2] || "examples/paragon-przyklad.png";
+const mime = {
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
   ".avif": "image/avif",
-};
-
-const imagePath = process.argv[2] || "examples/paragon-przyklad.png";
-const mime = MIME[path.extname(imagePath).toLowerCase()];
+}[path.extname(imagePath).toLowerCase()];
 if (!mime) {
   console.error("Nieobsługiwany format obrazu:", imagePath);
   process.exit(1);
@@ -53,12 +36,8 @@ try {
     model: MODEL,
     document: { type: "image_url", imageUrl: dataUrl },
     documentAnnotationFormat: responseFormatFromZodObject(ParagonSchema),
+    documentAnnotationPrompt: PROMPT,
     includeImageBase64: true,
-    documentAnnotationPrompt:
-      "To zdjęcie polskiego paragonu fiskalnego. Wyciągnij datę zakupu, nazwę sklepu " +
-      "i wszystkie pozycje produktowe. Ilość może być ułamkiem (np. 1,5 kg). " +
-      "Kwoty są w PLN, zapisane z przecinkiem dziesiętnym — zamień na liczby. " +
-      "Pomiń wiersze podsumowania (SUMA, GOTÓWKA, RESZTA) i oznaczenia stawek VAT.",
   });
   receipt = response.documentAnnotation;
 } catch (err) {
@@ -78,7 +57,6 @@ if (typeof receipt === "string") {
 if (!receipt || typeof receipt !== "object" || !Array.isArray(receipt.pozycje)) {
   console.error("API nie zwróciło oczekiwanej adnotacji dokumentu.");
   console.error("Klucze odpowiedzi:", Object.keys(response || {}));
-  console.error("documentAnnotation:", JSON.stringify(response?.documentAnnotation ?? null, null, 2).slice(0, 2000));
   process.exit(1);
 }
 
@@ -93,5 +71,12 @@ console.table(
   }))
 );
 
-const sumaPolozek = receipt.pozycje.reduce((s, p) => s + p.cena_razy_ilosc, 0);
-console.log(`Suma pozycji: ${sumaPolozek.toFixed(2)} PLN`);
+const sumaPozycji = receipt.pozycje.reduce((s, p) => s + p.cena_razy_ilosc, 0);
+console.log(`Suma pozycji: ${sumaPozycji.toFixed(2)} PLN`);
+if (receipt.suma != null) {
+  const roznica = Math.abs(sumaPozycji - receipt.suma);
+  console.log(
+    `Suma paragonu: ${receipt.suma.toFixed(2)} PLN ` +
+      (roznica <= 0.02 ? "(zgodna)" : `⚠️ ROZBIEŻNOŚĆ ${roznica.toFixed(2)} PLN`)
+  );
+}
