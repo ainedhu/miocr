@@ -2,11 +2,31 @@ import { z } from "zod";
 
 export const MODEL = "mistral-ocr-latest";
 
+export const KATEGORIE = [
+  "Rozrywka",
+  "Dom zakupy",
+  "Zwierzęta",
+  "Jedzenie na mieście i dowóz",
+  "Ubrania",
+  "Samochód",
+  "Inny",
+];
+
 export const PozycjaSchema = z.object({
   produkt: z.string().describe("Nazwa produktu z paragonu"),
   ilosc: z.number().describe("Ilość (liczba, może być ułamkiem, np. 1.5 kg)"),
   cena_za_sztuke: z.number().describe("Cena jednostkowa w PLN"),
   cena_razy_ilosc: z.number().describe("Ilość × cena jednostkowa, w PLN"),
+  kategoria: z
+    .enum(KATEGORIE)
+    .describe(
+      "Kategoria wydatku. Rozrywka: chipsy, słodycze, piwo, wino, kino. " +
+        "Dom zakupy: jedzenie podstawowe, chemia domowa, apteka. " +
+        "Zwierzęta: karma, worki na kupe, weterynarz, akcesoria. " +
+        "Jedzenie na mieście i dowóz: restauracje, fast food, dostawa. " +
+        "Ubrania: odzież i obuwie. Samochód: paliwo, serwis, części. " +
+        "Inny: wydatki ad hoc, wszystko pozostałe."
+    ),
 });
 
 export const ParagonSchema = z.object({
@@ -23,4 +43,5 @@ export const PROMPT =
   "To zdjęcie polskiego paragonu fiskalnego. Wyciągnij datę zakupu, nazwę sklepu, " +
   "wszystkie pozycje produktowe oraz sumę paragonu. Ilość może być ułamkiem (np. 1,5 kg). " +
   "Kwoty są w PLN, zapisane z przecinkiem dziesiętnym — zamień na liczby. " +
-  "Pomiń wiersze płatności (GOTÓWKA, RESZTA) i oznaczenia stawek VAT.";
+  "Pomiń wiersze płatności (GOTÓWKA, RESZTA) i oznaczenia stawek VAT. " +
+  "Każdej pozycji przypisz kategorię z podanej listy.";

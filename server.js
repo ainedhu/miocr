@@ -3,7 +3,7 @@ import express from "express";
 import multer from "multer";
 import { Mistral } from "@mistralai/mistralai";
 import { responseFormatFromZodObject } from "@mistralai/mistralai/extra/structChat.js";
-import { MODEL, ParagonSchema, PROMPT } from "./receiptSchema.js";
+import { MODEL, KATEGORIE, ParagonSchema, PROMPT } from "./receiptSchema.js";
 
 const PORT = process.env.PORT || 3000;
 const MAX_SIZE_MB = 10;
@@ -60,10 +60,14 @@ app.post("/api/paragon", upload.single("image"), async (req, res) => {
   }
 
   const sumaPozycji = receipt.pozycje.reduce((s, p) => s + p.cena_razy_ilosc, 0);
+  const pozycje = receipt.pozycje.map((p) => ({
+    ...p,
+    kategoria: KATEGORIE.includes(p.kategoria) ? p.kategoria : "Inny",
+  }));
   res.json({
     data: receipt.data ?? null,
     sklep: receipt.sklep ?? null,
-    pozycje: receipt.pozycje,
+    pozycje,
     sumaParagonu: receipt.suma ?? null,
     sumaPozycji,
     zgodna: receipt.suma == null || Math.abs(sumaPozycji - receipt.suma) <= 0.02,

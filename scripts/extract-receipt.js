@@ -65,6 +65,7 @@ console.log(`Data:  ${receipt.data}\n`);
 console.table(
   receipt.pozycje.map((p) => ({
     produkt: p.produkt,
+    kategoria: p.kategoria || "",
     ilość: p.ilosc,
     "cena/szt": p.cena_za_sztuke.toFixed(2),
     "cena × ilość": p.cena_razy_ilosc.toFixed(2),

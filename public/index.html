@@ -44,7 +44,15 @@
     th, td { border: 1px solid #ddd; padding: 0.45rem 0.7rem; text-align: right; }
     th { background: #f4f4f4; }
     td:first-child, th:first-child { text-align: left; }
-    td:not(:first-child) { font-variant-numeric: tabular-nums; }
+    td:nth-child(2), th:nth-child(2) { text-align: left; }
+    td:not(:first-child):not(:nth-child(2)) { font-variant-numeric: tabular-nums; }
+    select {
+      font: inherit;
+      padding: 0.2rem 0.3rem;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      background: #fff;
+    }
   </style>
 </head>
 <body>
@@ -67,6 +75,7 @@
     <thead>
       <tr>
         <th>produkt</th>
+        <th>kategoria</th>
         <th>ilość</th>
         <th>cena za sztukę</th>
         <th>cena × ilość</th>
@@ -88,6 +97,21 @@
     const tbl = document.getElementById("tbl");
     let selectedFile = null;
     let lastReceipt = null;
+    const KATEGORIE = [
+      "Rozrywka",
+      "Dom zakupy",
+      "Zwierzęta",
+      "Jedzenie na mieście i dowóz",
+      "Ubrania",
+      "Samochód",
+      "Inny",
+    ];
+
+    tbody.addEventListener("change", (e) => {
+      const sel = e.target.closest("select");
+      if (!sel || !lastReceipt) return;
+      lastReceipt.pozycje[Number(sel.dataset.i)].kategoria = sel.value;
+    });
 
     function setFile(file) {
       if (!file || !file.type.startsWith("image/")) {
@@ -129,8 +153,8 @@
     csvBtn.addEventListener("click", () => {
       if (!lastReceipt) return;
       const rows = [
-        ["produkt", "ilość", "cena za sztukę", "cena × ilość"],
-        ...lastReceipt.pozycje.map((p) => [p.produkt, p.ilosc, p.cena_za_sztuke, p.cena_razy_ilosc]),
+        ["produkt", "kategoria", "ilość", "cena za sztukę", "cena × ilość"],
+        ...lastReceipt.pozycje.map((p) => [p.produkt, p.kategoria || "Inny", p.ilosc, p.cena_za_sztuke, p.cena_razy_ilosc]),
         [],
         ["Sklep", lastReceipt.sklep],
         ["Data", lastReceipt.data],
@@ -169,8 +193,14 @@
             (data.zgodna ? "✓ Suma pozycji zgodna z paragonem" : "⚠️ Rozbieżność sum — sprawdź pozycje") + "</div>";
         metaEl.style.display = "block";
         tbody.innerHTML = data.pozycje
-          .map((p) =>
-            "<tr><td>" + p.produkt + "</td><td>" + p.ilosc + "</td><td>" +
+          .map((p, i) =>
+            "<tr><td>" + p.produkt + "</td>" +
+            "<td><select data-i=" + i + ">" +
+            KATEGORIE.map((k) =>
+              "<option" + (k === p.kategoria ? " selected" : "") + ">" + k + "</option>"
+            ).join("") +
+            "</select></td>" +
+            "<td>" + p.ilosc + "</td><td>" +
             fmt(p.cena_za_sztuke) + "</td><td>" + fmt(p.cena_razy_ilosc) + "</td></tr>"
           )
           .join("");
