@@ -45,3 +45,26 @@ export const PROMPT =
   "Kwoty są w PLN, zapisane z przecinkiem dziesiętnym — zamień na liczby. " +
   "Pomiń wiersze płatności (GOTÓWKA, RESZTA) i oznaczenia stawek VAT. " +
   "Każdej pozycji przypisz kategorię z podanej listy.";
+
+export function normalizeReceiptAnnotation(receipt) {
+  if (typeof receipt === "string") {
+    const trimmed = receipt.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+    receipt = JSON.parse(trimmed);
+  }
+  if (!receipt || typeof receipt !== "object" || !Array.isArray(receipt.pozycje)) {
+    return null;
+  }
+  const pozycje = receipt.pozycje.map((p) => ({
+    ...p,
+    kategoria: KATEGORIE.includes(p.kategoria) ? p.kategoria : "Inny",
+  }));
+  const sumaPozycji = pozycje.reduce((s, p) => s + (p.cena_razy_ilosc || 0), 0);
+  return {
+    data: receipt.data ?? null,
+    sklep: receipt.sklep ?? null,
+    pozycje,
+    sumaParagonu: receipt.suma ?? null,
+    sumaPozycji,
+    zgodna: receipt.suma == null || Math.abs(sumaPozycji - receipt.suma) <= 0.02,
+  };
+}
