@@ -1,83 +1,70 @@
-# Mistral OCR — paragon na tabelę
+# Mistral OCR — paragon na tabelę (wersja lokalna)
 
-Aplikacja webowa, która zamienia zdjęcie paragonu na tabelę pozycji (produkt, kategoria, ilość, cena za sztukę, cena × ilość). Dwa dostawcy ekstrakcji, wybierane zmienną `OCR_PROVIDER`:
+Aplikacja webowa zamieniająca zdjęcie paragonu na tabelę pozycji: **produkt, kategoria, ilość, cena za sztukę, cena × ilość**.
 
-- `mistral` (domyślny) — API Mistral, model **`mistral-ocr-latest`** z ekstrakcją strukturalną (Document AI Annotations), przez oficjalny SDK TypeScript (`@mistralai/mistralai`)
-- `local` — **model lokalny przez Ollamę** (structured outputs, bez chmury), np. `qwen2.5vl:7b` lub `pixtral:12b`
+Ta gałąź dodaje ekstrakcję **w pełni lokalną przez Ollamę** — structured outputs z tą samą schemą Zod co wersja chmurowa, bez klucza API i bez wysyłania paragonów do chmury.
 
-Klucz `MISTRAL_API_KEY` jest używany wyłącznie po stronie serwera — nigdy nie trafia do przeglądarki.
+> Wersja oparta na API Mistral (`mistral-ocr-latest`) jest na gałęzi [`main`](https://github.com/ainedhu/miocr/tree/main) — zwykle dokładniejsza na drobnym druku i szybsza.
 
-## Wymagania
+## Dostawcy ekstrakcji
 
-- Node.js ≥ 20.6
-- Klucz API Mistral: https://console.mistral.ai
+Zmienna `OCR_PROVIDER` wybiera silnik:
 
-## Instalacja i uruchomienie
+| Wartość | Silnik | Wymaga |
+|---|---|---|
+| `local` | Ollama (np. `qwen2.5vl:7b`, `pixtral:12b`) | Ollama, ~6–8 GB RAM na model |
+| `mistral` | API Mistral, `mistral-ocr-latest` | `MISTRAL_API_KEY` |
+
+## Wariant A: OpenMediaVault (Compose) — zalecany na NAS
+
+1. Sklonuj repo na dysk danych NAS:
 
 ```bash
+mkdir -p /srv/dev-disk-by-uuid-UZUPEŁNIJ/appdata
+git clone https://github.com/ainedhu/miocr.git /srv/dev-disk-by-uuid-UZUPEŁNIJ/miocr
+cd /srv/dev-disk-by-uuid-UZUPEŁNIJ/miocr
+git checkout vibe/local-model
+```
+
+2. W OMV: **Usługi → Compose → Dodaj**, wklej zawartość pliku [`docker-compose.omv.yml`](docker-compose.omv.yml) z repo (popraw dwie ścieżki `UZUPEŁNIJ`: folder `appdata` i folder repo).
+
+3. Kliknij **Up**. Kontener pomocniczy `ollama-init` sam pobierze model (~6 GB, postęp w logach `miocr-ollama-init`), potem appka działa pod **http://IP-NAS:3000**.
+
+Wydajność na Intel N305 (inferencja CPU — oficjalna Ollama nie wspiera Intel iGPU): 7B w Q4 to ok. 2–6 tok/s, czyli 1–3 min na paragon. Przy 30–40 paragonach miesięcznie akceptowalne; pierwszy paragon po starcie trwa dłużej (ładowanie modelu do RAM). RAM 8 GB → użyj `qwen2.5vl:3b` (ustaw `OLLAMA_MODEL` w compose).
+
+## Wariant B: Ollama natywnie + npm
+
+```bash
+ollama pull qwen2.5vl:7b
+git clone https://github.com/ainedhu/miocr.git && cd miocr
+git checkout vibe/local-model
 npm install
-cp .env.example .env   # i wpisz swój klucz do MISTRAL_API_KEY
-npm start
-```
-
-Aplikacja będzie dostępna pod adresem http://localhost:3000
-
-## Użycie (web)
-
-1. Otwórz http://localhost:3000
-2. Kliknij strefę przesyłania lub przeciągnij zdjęcie paragonu (PNG, JPEG, maks. 10 MB)
-3. Kliknij „Rozpoznaj paragon” — zobaczysz tabelę pozycji, sklep, datę, sumę pozycji vs suma paragonu (z walidacją) oraz przycisk **Pobierz CSV** (średniki, UTF-8 BOM — otwiera się bezpośrednio w polskim Excelu)
-
-## Użycie (konsola)
-
-```bash
-node scripts/extract-receipt.js                        # przykład z examples/
-node scripts/extract-receipt.js ścieżka/do/paragonu.jpg
-```
-
-## Model lokalny (Ollama) — branch `local-model`
-
-Ta gałąź dodaje dostawcę `local` — ten sam prompt i schema Zod, ale ekstrakcja idzie do lokalnie działającej Ollamy (koniec na `/api/chat` ze `format` = JSON schema). Bez klucza Mistral — działa w pełni offline.
-
-```bash
-ollama pull qwen2.5vl:7b        # ~6 GB; alternatywa: pixtral:12b (~8 GB, 4-bit)
 OCR_PROVIDER=local npm start
-node scripts/extract-receipt-local.js           # wersja konsolowa
 ```
 
-Na NAS (Intel N305, iGPU bez oficjalnego wsparcia Ollamy → inferencja CPU): 7B w kwantyzacji 4-bit liczy ok. 2–6 tok/s, czyli paragon w 1–3 min. Przy 30–40 paragonach miesięcznie to akceptowalne.
-
-Cały stack w kontenerach:
+## Wariant C: Docker bez compose
 
 ```bash
-docker compose up -d --build
-docker compose exec ollama ollama pull qwen2.5vl:7b
-# aplikacja: http://localhost:3000, Ollama widoczna tylko wewnątrz sieci compose
-```
-
-## Docker (Mistral cloud)
-
-```bash
+docker run -d --name ollama -v ollama:/root/.ollama --restart unless-stopped ollama/ollama:latest
+docker exec -it ollama ollama pull qwen2.5vl:7b
 docker build -t miocr .
-docker run -d --name miocr --restart unless-stopped \
-  -p 3000:3000 \
-  -e MISTRAL_API_KEY=twój-klucz \
-  miocr
+docker run -d --name miocr --restart unless-stopped -p 3000:3000 \
+  -e OCR_PROVIDER=local -e OLLAMA_URL=http://HOST_IP:11434 miocr
 ```
 
-Obraz nasłuchuje na `0.0.0.0` (ENV `HOST`), poza kontenerem aplikacja domyślnie wiąże się z `127.0.0.1`. Zamiast `-e` można użyć `--env-file .env` lub docker compose.
+(`HOST_IP` = adres NAS; `--network host` zamiast `-p` też zadziała)
 
-## Struktura
+## Użycie
 
-## Struktura
+Identyczne jak w wersji API: upload zdjęcia → tabela z kategorią do korekty, walidacja sum, eksport CSV. Wersja konsolowa:
 
-- `server.js` — serwer Express z endpointem `POST /api/paragon`
-- `receiptSchema.js` — wspólna schema Zod (pola paragonu) i prompt ekstrakcji
-- `public/index.html` — interfejs: upload, tabela, walidacja sumy, eksport CSV
-- `scripts/extract-receipt.js` — wersja konsolowa tej samej ekstrakcji
-- `examples/paragon-przyklad.png` — przykładowy paragon do testów
-- `localProvider.js` — dostawca lokalny (Ollama, structured outputs)
+```bash
+node scripts/extract-receipt-local.js ścieżka/do/paragonu.jpg
+```
+
+## Struktura (ponad wersję z `main`)
+
+- `localProvider.js` — dostawca lokalny: Ollama `/api/chat`, `format` = JSON schema z schemy Zod
 - `scripts/extract-receipt-local.js` — konsolowa ekstrakcja lokalna
-- `docker-compose.yml` — stack NAS: appka + Ollama (dostawca `local`)
-- `Dockerfile` — obraz `node:22-alpine`, wieloetapowy build, użytkownik `node`
-- `.env.example` — wzór pliku z kluczem API i konfiguracją dostawcy
+- `docker-compose.omv.yml` — konfiguracja pod plugin Compose OpenMediaVault
+- `receiptSchema.js` — dodatkowo wspólna normalizacja wyniku (kategorie, walidacja sum)
