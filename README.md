@@ -70,7 +70,9 @@ Wymaga docker compose v2.17+ (dockerfile_inline) i BuildKit — tak jak w omv-ex
 
 1. Otwórz http://localhost:3000
 2. Kliknij strefę przesyłania lub przeciągnij zdjęcie paragonu (PNG/JPEG, maks. 10 MB)
-3. Kliknij „Rozpoznaj paragon” — tabela pozycji z automatyczną kategorią (do ręcznej korekty w wierszu), porównanie sumy pozycji z sumą paragonu oraz przycisk **Pobierz CSV** (średniki + UTF-8 BOM, gotowe do polskiego Excela)
+3. Kliknij „Rozpoznaj paragon”. Następnie możesz:
+   - **edytować dane paragonu** — data i sklep to pola nad tabelą; w sekcji „Pozycje z paragonu (edytowalne)” (rozwijanej) poprawisz produkt, kategorię, ilość i cenę za sztukę, a kolumna „cena × ilość” i sumy przeliczają się na żywo
+   - **skopiować podsumowanie do schowka** — główny wynik to tabela per kategoria w formacie arkusza: `data | nazwa sklepu | kwota | kategoria` (brak sklepu → „brak”). Przycisk **Kopiuj do schowka** wkleja te wiersze jako TSV — jeden wiersz na kategorię z niezerową kwotą — wystarczy Ctrl+V w arkuszu kalkulacyjnym
 
 Wersja konsolowa:
 
@@ -82,7 +84,7 @@ node scripts/extract-receipt.js ścieżka/do/paragonu.jpg
 
 - `server.js` — serwer Express, endpoint `POST /api/paragon`
 - `receiptSchema.js` — schema Zod (pola i kategorie paragonu), prompt ekstrakcji, normalizacja wyniku
-- `public/index.html` — interfejs: upload, tabela z korektą kategorii, walidacja sum, eksport CSV
+- `public/index.html` — interfejs: upload, edytowalne dane paragonu, podsumowanie per kategoria, eksport do schowka (TSV)
 - `scripts/extract-receipt.js` — wersja konsolowa
 - `examples/paragon-przyklad.png` — przykładowy paragon do testów
 - `Dockerfile` — obraz `node:22-alpine`, wieloetapowy build, użytkownik nie-root
