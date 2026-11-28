@@ -48,15 +48,21 @@ Klucz nie jest zapisywany w obrazie (`.env` i sekrety są w `.dockerignore`). Za
 
 ### OpenMediaVault bez dostępu do terminala
 
-Instrukcja krok po kroku z użyciem przeglądarki i Samba/FTP (bez SSH):
+**Wariant zalecany — build prosto z GitHuba** (NAS pobiera repo sam podczas budowania obrazu, bez ZIP i Samby):
+
+1. **Usługi → Compose**: jeśli plugin pyta o „Compose files” shared folder, wybierz istniejący folder udostępniony
+2. **Dodaj** nową usługę, wklej zawartość [`docker-compose.omv.yml`](docker-compose.omv.yml) z repo i wklej klucz API w `MISTRAL_API_KEY`
+3. Kliknij **Up** — Docker sam sklonuje repo (`build: https://github.com/ainedhu/miocr.git#main`) i zbuduje obraz; aplikacja pod `http://IP-NAS:3000`
+4. Aktualizacja: w Compose kliknij **Down**, potem **Up** (build ponownie pobiera najnowsze `main`)
+
+Wymaga Dockera z BuildKit (Docker CE ≥ 23, tak jak w omv-extras). Gdyby build z URL zgłaszał błąd „unable to prepare context”, użyj wariantu awaryjnego:
+
+**Wariant awaryjny — ZIP + Samba:**
 
 1. Pobierz kod: [main.zip](https://github.com/ainedhu/miocr/archive/refs/heads/main.zip)
 2. Rozpakuj ZIP i wrzuć folder (zawiera `Dockerfile`) na udział Samba/FTP NAS-a, np. do `docker/miocr` (możesz zmienić nazwę z `miocr-main` na `miocr`)
 3. Odczytaj pełną ścieżkę udziału: **Przechowywanie → Udostępnione foldery** → edytuj udział → pole „Ścieżka bezwzględna” (np. `/srv/dev-disk-by-uuid-xxxx/shares/docker`) — folder kodu to ta ścieżka + podfolder
-4. **Usługi → Compose**: jeśli plugin pyta o „Compose files” shared folder, wybierz istniejący folder udostępniony
-5. **Dodaj** nową usługę, wklej zawartość [`docker-compose.omv.yml`](docker-compose.omv.yml) z repo, popraw w niej ścieżkę `build:` na odczytaną w pkt. 3 i wklej klucz API w `MISTRAL_API_KEY`
-6. Kliknij **Up** (przy pierwszym starcie trwa to chwilę — build obrazu), aplikacja pod `http://IP-NAS:3000`
-7. Aktualizacja: pobierz nowy ZIP, podmień folder, w Compose kliknij **Down**, potem **Up**
+4. W compose zamień `build:` na tę ścieżkę (np. `build: /srv/dev-disk-by-uuid-xxxx/shares/docker/miocr`), reszta bez zmian
 
 ## Użycie
 
