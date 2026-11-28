@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mistral OCR — obraz na tekst</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 720px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      color: #222;
+    }
+    h1 { font-size: 1.5rem; }
+    .dropzone {
+      border: 2px dashed #aaa;
+      border-radius: 8px;
+      padding: 2rem;
+      text-align: center;
+      cursor: pointer;
+      background: #fafafa;
+    }
+    .dropzone.dragover { background: #eef; border-color: #55f; }
+    #preview { max-width: 100%; max-height: 300px; display: none; margin: 1rem 0; }
+    button {
+      padding: 0.6rem 1.4rem;
+      font-size: 1rem;
+      cursor: pointer;
+      border: none;
+      border-radius: 6px;
+      background: #ff7000;
+      color: #fff;
+    }
+    button:disabled { background: #ccc; cursor: wait; }
+    #status { margin: 1rem 0; color: #666; }
+    #result {
+      white-space: pre-wrap;
+      background: #f4f4f4;
+      border-radius: 8px;
+      padding: 1rem;
+      display: none;
+      font-size: 0.95rem;
+    }
+    .error { color: #b00020; }
+  </style>
+</head>
+<body>
+  <h1>Mistral OCR — przesyłanie obrazu</h1>
+  <p>Wyślij obraz (PNG, JPEG), a model <code>mistral-ocr-latest</code> zwróci rozpoznany tekst.</p>
+
+  <form id="form">
+    <div class="dropzone" id="dropzone">
+      Kliknij tutaj lub przeciągnij i upuść obraz
+      <input type="file" id="file" accept="image/*" hidden />
+    </div>
+    <img id="preview" alt="Podgląd obrazu" />
+    <button type="submit" id="submit" disabled>Rozpoznaj tekst</button>
+    <div id="status"></div>
+    <pre id="result"></pre>
+  </form>
+
+  <script>
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("file");
+    const preview = document.getElementById("preview");
+    const form = document.getElementById("form");
+    const submitBtn = document.getElementById("submit");
+    const statusEl = document.getElementById("status");
+    const resultEl = document.getElementById("result");
+    let selectedFile = null;
+
+    function setFile(file) {
+      if (!file || !file.type.startsWith("image/")) {
+        statusEl.textContent = "Wybierz plik obrazu (PNG, JPEG itd.).";
+        statusEl.className = "error";
+        return;
+      }
+      selectedFile = file;
+      preview.src = URL.createObjectURL(file);
+      preview.style.display = "block";
+      submitBtn.disabled = false;
+      statusEl.textContent = file.name + " (" + (file.size / 1024).toFixed(0) + " kB)";
+      statusEl.className = "";
+      resultEl.style.display = "none";
+      resultEl.textContent = "";
+    }
+
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => setFile(fileInput.files[0]));
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      setFile(e.dataTransfer.files[0]);
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!selectedFile) return;
+      submitBtn.disabled = true;
+      statusEl.textContent = "Przetwarzanie...";
+      statusEl.className = "";
+      const body = new FormData();
+      body.append("image", selectedFile);
+      try {
+        const res = await fetch("/api/ocr", { method: "POST", body });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "Błąd serwera");
+        statusEl.textContent = "Gotowe (model: " + data.model + ").";
+        resultEl.textContent = data.text;
+        resultEl.style.display = "block";
+      } catch (err) {
+        statusEl.textContent = err.message;
+        statusEl.className = "error";
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
