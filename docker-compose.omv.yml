@@ -1,0 +1,32 @@
+services:
+  ollama:
+    image: ollama/ollama:latest
+    container_name: miocr-ollama
+    restart: unless-stopped
+    volumes:
+      - /srv/dev-disk-by-uuid-UZUPEŁNIJ/appdata/ollama:/root/.ollama
+
+  ollama-init:
+    image: ollama/ollama:latest
+    container_name: miocr-ollama-init
+    restart: "no"
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5vl:7b}
+    entrypoint: ["sh", "-c", "OLLAMA_HOST=ollama:11434 ollama pull $$OLLAMA_MODEL"]
+
+  app:
+    image: miocr:latest
+    build: /srv/dev-disk-by-uuid-UZUPEŁNIJ/miocr
+    container_name: miocr-app
+    restart: unless-stopped
+    depends_on:
+      - ollama
+      - ollama-init
+    ports:
+      - "3000:3000"
+    environment:
+      OCR_PROVIDER: local
+      OLLAMA_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5vl:7b}
