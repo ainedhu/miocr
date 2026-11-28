@@ -1,7 +1,21 @@
 services:
   app:
     image: miocr-api:latest
-    build: https://github.com/ainedhu/miocr/archive/refs/heads/main.tar.gz
+    build:
+      context: https://github.com/ainedhu/miocr/archive/refs/heads/main.tar.gz
+      dockerfile_inline: |
+        FROM node:22-alpine AS deps
+        WORKDIR /app
+        COPY miocr-main/package.json miocr-main/package-lock.json ./
+        RUN npm ci
+        FROM node:22-alpine
+        WORKDIR /app
+        ENV NODE_ENV=production HOST=0.0.0.0
+        COPY --from=deps /app/node_modules ./node_modules
+        COPY miocr-main/ .
+        USER node
+        EXPOSE 3000
+        CMD ["node", "server.js"]
     container_name: miocr-app
     restart: unless-stopped
     ports:
