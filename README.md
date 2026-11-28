@@ -32,6 +32,20 @@ node scripts/extract-receipt.js                        # przykład z examples/
 node scripts/extract-receipt.js ścieżka/do/paragonu.jpg
 ```
 
+## Docker (NAS)
+
+```bash
+docker build -t miocr .
+docker run -d --name miocr --restart unless-stopped \
+  -p 3000:3000 \
+  -e MISTRAL_API_KEY=twój-klucz \
+  miocr
+```
+
+Obraz nasłuchuje na `0.0.0.0` (ENV `HOST`), poza kontenerem aplikacja domyślnie wiąże się z `127.0.0.1`. Zamiast `-e` można użyć `--env-file .env` lub docker compose.
+
+## Struktura
+
 ## Struktura
 
 - `server.js` — serwer Express z endpointem `POST /api/paragon`
@@ -39,4 +53,5 @@ node scripts/extract-receipt.js ścieżka/do/paragonu.jpg
 - `public/index.html` — interfejs: upload, tabela, walidacja sumy, eksport CSV
 - `scripts/extract-receipt.js` — wersja konsolowa tej samej ekstrakcji
 - `examples/paragon-przyklad.png` — przykładowy paragon do testów
+- `Dockerfile` — obraz `node:22-alpine`, wieloetapowy build, użytkownik `node`
 - `.env.example` — wzór pliku z kluczem API

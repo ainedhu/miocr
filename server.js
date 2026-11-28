@@ -6,6 +6,7 @@ import { responseFormatFromZodObject } from "@mistralai/mistralai/extra/structCh
 import { MODEL, KATEGORIE, ParagonSchema, PROMPT } from "./receiptSchema.js";
 
 const PORT = process.env.PORT || 3000;
+const HOST = process.env.HOST || "127.0.0.1";
 const MAX_SIZE_MB = 10;
 
 const apiKey = process.env.MISTRAL_API_KEY;
@@ -74,6 +75,6 @@ app.post("/api/paragon", upload.single("image"), async (req, res) => {
   });
 });
 
-app.listen(PORT, "127.0.0.1", () => {
-  console.log(`Serwer działa na http://localhost:${PORT} (model: ${MODEL})`);
+app.listen(PORT, HOST, () => {
+  console.log(`Serwer działa na http://localhost:${PORT} (host: ${HOST}, model: ${MODEL})`);
 });
