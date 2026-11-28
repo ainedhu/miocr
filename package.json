@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@mistralai/mistralai": "^3.5.0",
+    "dotenv": "^17.2.3",
     "express": "^5.3.0",
     "multer": "^2.0.2"
   }
