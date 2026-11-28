@@ -52,10 +52,12 @@ Klucz nie jest zapisywany w obrazie (`.env` i sekrety są w `.dockerignore`). Za
 
 1. **Usługi → Compose**: jeśli plugin pyta o „Compose files” shared folder, wybierz istniejący folder udostępniony
 2. **Dodaj** nową usługę, wklej zawartość [`docker-compose.omv.yml`](docker-compose.omv.yml) z repo i wklej klucz API w `MISTRAL_API_KEY`
-3. Kliknij **Up** — Docker sam sklonuje repo (`build: https://github.com/ainedhu/miocr.git#main`) i zbuduje obraz; aplikacja pod `http://IP-NAS:3000`
+3. Kliknij **Up** — Docker sam pobierze kod (`build: https://github.com/ainedhu/miocr/archive/refs/heads/main.tar.gz`, pobieranie czystym HTTP — nie wymaga gita na NAS-ie) i zbuduje obraz; aplikacja pod `http://IP-NAS:3000`
 4. Aktualizacja: w Compose kliknij **Down**, potem **Up** (build ponownie pobiera najnowsze `main`)
 
-Wymaga Dockera z BuildKit (Docker CE ≥ 23, tak jak w omv-extras). Gdyby build z URL zgłaszał błąd „unable to prepare context”, użyj wariantu awaryjnego:
+Uwaga: linijka „pull access denied for miocr-api” w logach to nieszkodliwy szum — compose najpierw sprawdza Docker Hub, nie znajduje tam obrazu i przechodzi do budowy lokalnej.
+
+Wymaga Dockera z BuildKit (Docker CE ≥ 23, tak jak w omv-extras). Gdyby build z URL zgłaszał błąd kontekstu, użyj wariantu awaryjnego:
 
 **Wariant awaryjny — ZIP + Samba:**
 

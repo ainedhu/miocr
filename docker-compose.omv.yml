@@ -1,7 +1,7 @@
 services:
   app:
     image: miocr-api:latest
-    build: https://github.com/ainedhu/miocr.git#main
+    build: https://github.com/ainedhu/miocr/archive/refs/heads/main.tar.gz
     container_name: miocr-app
     restart: unless-stopped
     ports:
