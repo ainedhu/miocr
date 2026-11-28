@@ -46,6 +46,18 @@ docker run -d --name miocr --restart unless-stopped \
 
 Klucz nie jest zapisywany w obrazie (`.env` i sekrety są w `.dockerignore`). Zamiast `-e` można użyć `--env-file .env`.
 
+### OpenMediaVault bez dostępu do terminala
+
+Instrukcja krok po kroku z użyciem przeglądarki i Samba/FTP (bez SSH):
+
+1. Pobierz kod: [main.zip](https://github.com/ainedhu/miocr/archive/refs/heads/main.zip)
+2. Rozpakuj ZIP i wrzuć folder (zawiera `Dockerfile`) na udział Samba/FTP NAS-a, np. do `docker/miocr` (możesz zmienić nazwę z `miocr-main` na `miocr`)
+3. Odczytaj pełną ścieżkę udziału: **Przechowywanie → Udostępnione foldery** → edytuj udział → pole „Ścieżka bezwzględna” (np. `/srv/dev-disk-by-uuid-xxxx/shares/docker`) — folder kodu to ta ścieżka + podfolder
+4. **Usługi → Compose**: jeśli plugin pyta o „Compose files” shared folder, wybierz istniejący folder udostępniony
+5. **Dodaj** nową usługę, wklej zawartość [`docker-compose.omv.yml`](docker-compose.omv.yml) z repo, popraw w niej ścieżkę `build:` na odczytaną w pkt. 3 i wklej klucz API w `MISTRAL_API_KEY`
+6. Kliknij **Up** (przy pierwszym starcie trwa to chwilę — build obrazu), aplikacja pod `http://IP-NAS:3000`
+7. Aktualizacja: pobierz nowy ZIP, podmień folder, w Compose kliknij **Down**, potem **Up**
+
 ## Użycie
 
 1. Otwórz http://localhost:3000

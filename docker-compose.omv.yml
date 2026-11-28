@@ -1,0 +1,10 @@
+services:
+  app:
+    image: miocr-api:latest
+    build: /srv/dev-disk-by-uuid-UZUPEŁNIJ/docker/miocr
+    container_name: miocr-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      MISTRAL_API_KEY: "WKLEJ_TUTAJ_KLUCZ_API"
