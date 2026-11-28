@@ -53,6 +53,7 @@ try {
     model: MODEL,
     document: { type: "image_url", imageUrl: dataUrl },
     documentAnnotationFormat: responseFormatFromZodObject(ParagonSchema),
+    includeImageBase64: true,
     documentAnnotationPrompt:
       "To zdjęcie polskiego paragonu fiskalnego. Wyciągnij datę zakupu, nazwę sklepu " +
       "i wszystkie pozycje produktowe. Ilość może być ułamkiem (np. 1,5 kg). " +
@@ -65,8 +66,19 @@ try {
   process.exit(1);
 }
 
-if (!receipt) {
-  console.error("API nie zwróciło adnotacji dokumentu.");
+if (typeof receipt === "string") {
+  try {
+    receipt = JSON.parse(receipt);
+  } catch {
+    console.error("Adnotacja dokumentu nie jest poprawnym JSON:", receipt);
+    process.exit(1);
+  }
+}
+
+if (!receipt || typeof receipt !== "object" || !Array.isArray(receipt.pozycje)) {
+  console.error("API nie zwróciło oczekiwanej adnotacji dokumentu.");
+  console.error("Klucze odpowiedzi:", Object.keys(response || {}));
+  console.error("documentAnnotation:", JSON.stringify(response?.documentAnnotation ?? null, null, 2).slice(0, 2000));
   process.exit(1);
 }
 
