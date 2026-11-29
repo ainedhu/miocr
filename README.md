@@ -53,7 +53,7 @@ Klucz nie jest zapisywany w obrazie (`.env` i sekrety są w `.dockerignore`). Za
 1. **Usługi → Compose**: jeśli plugin pyta o „Compose files” shared folder, wybierz istniejący folder udostępniony
 2. **Dodaj** nową usługę, wklej zawartość [`docker-compose.omv.yml`](docker-compose.omv.yml) z repo i wklej klucz API w `MISTRAL_API_KEY`
 3. Kliknij **Up** — Docker sam pobierze kod (archiwum tar.gz przez czysty HTTP — nie wymaga gita na NAS-ie), a definicja obrazu jest osadzona w compose (`dockerfile_inline`); aplikacja pod `http://IP-NAS:3000`
-4. Aktualizacja: w Compose kliknij **Down**, potem **Up** (build ponownie pobiera najnowsze `main`)
+4. Aktualizacja: w Compose kliknij **Down**, potem **Up**. Linijka `pull_policy: build` w compose wymusza przebudowę obrazu przy każdym **Up** — compose pobiera wtedy najnowsze `main`. Bez tej linijki **Up** pomija budowę, jeśli obraz już istnieje (dlatego aktualizacja mogła wcześniej nie przynosić zmian)
 
 Uwaga: linijka „pull access denied for miocr-api” w logach to nieszkodliwy szum — compose najpierw sprawdza Docker Hub, nie znajduje tam obrazu i przechodzi do budowy lokalnej.
 

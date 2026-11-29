@@ -1,6 +1,7 @@
 services:
   app:
     image: miocr-api:latest
+    pull_policy: build
     build:
       context: https://github.com/ainedhu/miocr/archive/refs/heads/main.tar.gz
       dockerfile_inline: |
